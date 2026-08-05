@@ -33,8 +33,8 @@ training:
 
   models:
     gru:
-      # ~50k params. The original stacked 1024/512/256/128/64 LSTMs (~8.4M) on
-      # 207 training samples, which can only memorise.
+      # ~50k params, sized against ~200 training windows. The non-adversarial
+      # comparison for the GAN.
       hidden_size: 64
       num_layers: 1
       dropout: 0.2
@@ -43,9 +43,8 @@ training:
       learning_rate: 0.001
       early_stopping_patience: 10
     gan:
-      # Same design as the original -- recurrent generator, conv discriminator
-      # judging the prediction alongside recent history -- with four bugs fixed.
-      # See src/models/gan.py.
+      # Recurrent generator, conv discriminator judging each prediction
+      # alongside recent price history. See src/models/gan.py.
       generator_hidden: 64
       discriminator_filters: [16, 32]
       lambda_mse: 50.0

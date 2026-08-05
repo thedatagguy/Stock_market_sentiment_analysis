@@ -1,9 +1,9 @@
 """Per-tweet scores -> one sentiment row per trading day.
 
-The fix that matters here is WHICH DAY a tweet belongs to. The original notebook
-truncated the UTC timestamp to a date and left-joined onto trading dates, which
-silently dropped every weekend and holiday tweet -- 18% of the AMZN corpus --
-and attached after-hours tweets to a session that had already closed.
+The decision that matters here is WHICH DAY a tweet belongs to. Truncating the
+UTC timestamp to a date and joining onto trading dates would silently drop every
+weekend and holiday tweet -- about 18% of the AMZN corpus -- and would attach
+after-hours tweets to a session that had already closed.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ def assign_trading_day(
     its sentiment is built from tweets posted in (close of t-1, close of t].
     After-hours tweets roll to the next session; weekend tweets roll to Monday.
 
-    `roll_forward=False` keeps the calendar date (the notebook's behaviour), and
-    exists so the tests can show the difference.
+    `roll_forward=False` keeps the plain calendar date, and exists so the tests
+    can demonstrate what that naive mapping costs.
     """
     ts = pd.to_datetime(timestamps, utc=True)
 

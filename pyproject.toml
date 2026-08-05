@@ -11,8 +11,6 @@ dependencies = [
     "pyarrow>=15.0",
     "scikit-learn>=1.4",
     "nltk>=3.8",
-    # The original was TensorFlow, but that code no longer runs at all
-    # (keras.utils.vis_utils, Adam(lr=), df.T.iteritems()). Ported to torch.
     "torch>=2.2",
     "dvc>=3.48",
     "mlflow>=2.12",

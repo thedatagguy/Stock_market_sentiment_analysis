@@ -1,9 +1,9 @@
 """Scoring, computed on returns.
 
-`price_rmse` is reconstructed back into dollars so results stay comparable to the
-original notebook's $3.87, but the model is trained and judged on returns --
-predicting a price level from a window that already contains that level rewards
-copying the last value, which RMSE on levels cannot distinguish from skill.
+`price_rmse` reconstructs dollars because that is the interpretable number, but
+the model is trained and judged on returns: predicting a price level from a
+window that already contains that level rewards copying the last value, and RMSE
+on levels cannot distinguish copying from skill.
 """
 
 from __future__ import annotations

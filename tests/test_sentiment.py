@@ -12,8 +12,8 @@ from src.sentiment.score import clean_tweet
 def test_weekend_tweets_roll_to_next_session(trading_calendar):
     """A Saturday tweet lands on Monday instead of vanishing.
 
-    The original left-joined tweet dates onto trading dates, so every weekend
-    tweet was silently dropped -- 18% of the AMZN corpus.
+    A plain left join of tweet dates onto trading dates would silently drop every
+    weekend tweet -- about 18% of the AMZN corpus.
     """
     calendar = trading_calendar.to_numpy("datetime64[ns]")
     saturday = pd.Series([pd.Timestamp("2022-01-08 12:00", tz="UTC")])

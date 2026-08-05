@@ -4,11 +4,10 @@ Output is one row per trading day with the technical features, the sentiment
 features, `close` (kept for price reconstruction, not used as a feature), and
 `target` -- the next-day log return.
 
-Predicting the RETURN rather than the closing price is the change that makes the
-evaluation meaningful. The original predicted the next close from a window that
-already contained today's close, so "copy the last value" was a near-optimal
-solution and RMSE mostly measured how well the network learned to copy. In
-return space that strategy scores exactly zero.
+The target is the RETURN, not the closing price. Predicting the next close from a
+window that already contains today's close makes "copy the last value" a
+near-optimal solution, so RMSE would mostly measure how well the network learned
+to copy. In return space that strategy scores exactly zero.
 """
 
 from __future__ import annotations

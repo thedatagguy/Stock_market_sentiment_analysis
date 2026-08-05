@@ -1,20 +1,16 @@
 """Sequence models in PyTorch.
 
-Why PyTorch when the original was TensorFlow: FinBERT already pulls torch in, so
-this costs no new dependency, and the TF code as written no longer runs at all
-(`keras.utils.vis_utils`, `Adam(lr=)`, `df.T.iteritems()`).
-
-Two things every model here does that the original did not:
+Two things every model here does, both easy to omit and costly to omit:
 
   Y-STANDARDISATION. Daily log returns live around +/-0.03, so raw MSE lands
   near 1e-4 and the gradients are numerically tiny. The target is standardised
   using TRAIN-fold statistics only, and predictions are inverse-transformed
-  back. Fitting those statistics on train alone is the leak the original made
-  with its MinMaxScaler, which it fit on train and test together.
+  back. Fitting those statistics on anything but the training fold leaks the
+  test period's range into training.
 
   EARLY STOPPING on an inner validation split carved out of the training fold.
-  The original trained a fixed 500 epochs with no validation at all, so it had
-  no way to know it had stopped learning by epoch 50.
+  Training a fixed epoch count with no validation gives you no way to tell
+  whether the model stopped learning on epoch 50 or epoch 500.
 """
 
 from __future__ import annotations
@@ -50,8 +46,8 @@ class TargetScaler:
     """Standardise y with train-fold statistics only.
 
     Deliberately not sklearn's StandardScaler: making this a visible five-line
-    object is the point, since fitting it on the wrong rows is the single most
-    common source of silent leakage in time-series work.
+    object is the point, since fitting it on the wrong rows is one of the most
+    common sources of silent leakage in time-series work.
     """
 
     mean: float = 0.0
@@ -101,12 +97,13 @@ class GRUNet(nn.Module):
 class GRUModel(Model):
     """Small GRU regressor.
 
-    ~50k parameters at the default hidden_size=64, against the original's stacked
-    1024/512/256/128/64 LSTM at roughly 8.4M -- on ~200 training windows. A model
-    with tens of thousands of times more parameters than samples can only
-    memorise. Included as the non-adversarial comparison for the GAN: the GAN's
-    generator is the same kind of network, so the difference between them is what
-    the adversarial training is worth.
+    ~50k parameters at the default hidden_size=64, sized against ~200 training
+    windows -- a model with tens of thousands of times more parameters than
+    samples can only memorise.
+
+    Included as the non-adversarial comparison for the GAN: the GAN's generator
+    is the same kind of network, so the gap between them is what the adversarial
+    training is actually worth.
     """
 
     name = "gru"

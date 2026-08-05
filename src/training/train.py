@@ -26,9 +26,9 @@ def scale_windows(
 ) -> tuple[WindowedData, WindowedData, WindowedData]:
     """Standardise features using TRAIN-fold statistics only.
 
-    This is the correction to the original's central leak: its `normalize_data`
-    fit a MinMaxScaler on the full dataset and *then* split, so training features
-    were scaled using the test period's min and max.
+    Fitting a scaler on the full dataset and splitting afterwards is the classic
+    time-series leak -- training features end up normalised using the range of
+    the period being predicted -- so the scaler is refit inside every fold.
 
     Statistics are computed per feature across all samples and timesteps, so a
     feature's meaning does not drift by position within the window.

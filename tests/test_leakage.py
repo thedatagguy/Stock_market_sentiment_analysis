@@ -1,7 +1,8 @@
 """Leakage guards.
 
-Each assertion here corresponds to a specific way the original notebook let the
-future reach the past. If one fails, the reported numbers are meaningless.
+Each assertion closes off a specific way the future could reach the past. If one
+of these fails, every reported number is meaningless -- so they are asserted
+rather than assumed.
 """
 
 from __future__ import annotations
@@ -50,8 +51,8 @@ def test_embargo_removes_boundary_overlap(windowed):
 def test_scaler_fits_on_train_only(windowed):
     """Test-fold statistics must not influence the scaling.
 
-    The original fit a MinMaxScaler on train+test together, so training features
-    were normalised using the range of the period being predicted.
+    Fitting on train+test together would normalise training features using the
+    range of the period being predicted.
     """
     folds = make_folds(windowed.dates, n_folds=3, test_days=10, min_train_days=20, horizon=1)
     train, val, test = split_by_dates(windowed, folds[-1])

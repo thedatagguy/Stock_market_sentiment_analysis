@@ -1,40 +1,34 @@
-"""The forecasting GAN, rebuilt.
+"""Conditional GAN for next-day return.
 
-The original architecture is preserved in spirit: a recurrent generator emits the
-next value, and a convolutional discriminator judges the generated value
-CONCATENATED WITH RECENT HISTORY, so it scores whether the continuation is
-plausible rather than whether the number looks real in isolation. That idea is
-sound and it is why the GAN stays on the ladder.
+A recurrent generator emits the next value, and a convolutional discriminator
+judges that value CONCATENATED WITH RECENT HISTORY -- so it scores whether the
+continuation is plausible for this particular series, rather than whether the
+number looks real in isolation. That conditioning is the whole reason to reach
+for a GAN here instead of a plain regressor.
 
-The implementation had four defects. All four are fixed here, and all four
-mattered:
+Four implementation details that decide whether this trains at all:
 
-1. DOUBLE SIGMOID.  The discriminator ended in `Dense(1, activation='sigmoid')`
-   while the loss was `BinaryCrossentropy(from_logits=True)`, which applies
-   sigmoid again. The effective output was squeezed into (0.5, 0.73), where BCE
-   gradients are nearly flat. The training log is unambiguous: d_loss sat at
-   1.386 and g_loss at 0.693 for all 500 epochs -- exactly 2*ln2 and ln2, the
-   values you get when the discriminator outputs 0.5 on everything. It never
-   learned, so the generator never received a useful adversarial signal.
-   FIX: the discriminator emits raw logits; BCEWithLogitsLoss applies sigmoid
-   once, internally.
+1. THE DISCRIMINATOR EMITS LOGITS, not probabilities. Ending it in a sigmoid and
+   then using a `from_logits=True` loss applies the sigmoid twice, squeezing the
+   output into (0.5, 0.73) where BCE gradients are nearly flat. The failure is
+   silent but has a signature: d_loss pinned at 2*ln2 = 1.386 and g_loss at
+   ln2 = 0.693, the values you get when the discriminator answers 0.5 to
+   everything. See `discriminator_collapsed()`.
 
-2. NO RECONSTRUCTION TERM.  The generator was trained on pure adversarial loss.
-   For a regression task that only asks "is this plausible?", never "is this
-   correct?" -- a generator that emits realistic-looking noise wins.
-   FIX: g_loss = adversarial + lambda_mse * MSE.
+2. THE GENERATOR LOSS CARRIES A RECONSTRUCTION TERM:
+   `adversarial + lambda_mse * MSE`. Pure adversarial loss only ever asks "is
+   this plausible?", never "is this correct?", so a generator emitting
+   realistic-looking noise would win a regression task.
 
-3. ONE GRADIENT STEP PER EPOCH.  `train_step` was called once per epoch on the
-   entire 207-sample training set, so "500 epochs" meant 500 updates total.
-   FIX: proper mini-batch loop.
+3. TRAINING IS MINI-BATCHED. Calling the train step once per epoch on the full
+   training set means "500 epochs" is 500 gradient updates in total.
 
-4. MISSING FLATTEN.  Dense layers were applied to a 3-D conv output, so the
-   discriminator emitted (batch, 1, 1) per-timestep scores instead of one score
+4. THE DISCRIMINATOR FLATTENS before its dense head. Applying Dense to a 3-D conv
+   output yields per-timestep scores of shape (batch, 1, 1) rather than one score
    per sample.
-   FIX: flatten before the head.
 
-Also: ~8.4M generator parameters is replaced by ~35k, and training early-stops on
-a validation split instead of running a fixed 500 epochs blind.
+The generator is ~35k parameters against ~200 training windows, and training
+early-stops on a validation split rather than running a fixed epoch count blind.
 """
 
 from __future__ import annotations
@@ -58,7 +52,7 @@ RETURN_FEATURE = "ret_1"
 
 
 class Generator(nn.Module):
-    """GRU -> scalar. Same role as the original's LSTM stack, ~250x smaller."""
+    """GRU over the feature window -> one scalar (standardised next-day return)."""
 
     def __init__(self, n_features: int, hidden_size: int):
         super().__init__()
@@ -151,10 +145,10 @@ class GANModel(Model):
         idx = self._history_index(train)
         self.y_scaler_.fit(train.y)
 
-        # `yc` in the original: the recent history of the target series, which
-        # conditions the discriminator. Standardised with the target's own
-        # statistics so the real value and its history share a scale -- otherwise
-        # the discriminator separates real from fake on scale alone.
+        # The recent history of the target series, which conditions the
+        # discriminator. Standardised with the target's own statistics so the
+        # real value and its history share a scale -- otherwise the
+        # discriminator separates real from fake on scale alone.
         X = torch.tensor(train.X, dtype=torch.float32)
         y = torch.tensor(self.y_scaler_.transform(train.y), dtype=torch.float32)
         hist = torch.tensor(
@@ -170,8 +164,7 @@ class GANModel(Model):
         discriminator = Discriminator(window + 1, self.discriminator_filters).to(device)
 
         # The discriminator learns slower than the generator by design: if it
-        # wins outright the generator's adversarial gradient vanishes, which is
-        # the failure mode the original hit for a different reason.
+        # wins outright, the generator's adversarial gradient vanishes.
         g_opt = torch.optim.Adam(
             self.generator_.parameters(), lr=self.g_learning_rate, betas=(0.5, 0.999)
         )
@@ -269,11 +262,11 @@ class GANModel(Model):
         return self.y_scaler_.inverse(scaled).astype(np.float64)
 
     def discriminator_collapsed(self, tolerance: float = 0.05) -> bool:
-        """True if d_loss parked at 2*ln2 -- the original's failure signature.
+        """True if d_loss has parked at 2*ln2 -- the discriminator learned nothing.
 
-        Kept as a first-class check because that number is what a broken GAN
-        looks like from the outside, and the original's logs showed it for 500
-        straight epochs without anyone noticing.
+        A first-class check because this is what a silently broken GAN looks like
+        from the outside: the losses look stable and converged, so nothing draws
+        attention to them, but the generator is receiving no usable signal.
         """
         if not self.history_:
             return False

@@ -21,8 +21,9 @@ from src.features.technical import (
 def test_macd_uses_close_for_both_emas():
     """MACD = EMA_fast(Close) - EMA_slow(Close), normalised by close.
 
-    The original computed `EMA26(Close) - EMA12(Open)`: two different series,
-    and the fast/slow terms swapped, which also inverts the sign convention.
+    Guards the definition: mixing Close and Open, or swapping the fast and slow
+    terms, inverts the sign convention while still producing plausible-looking
+    numbers.
     """
     close = pd.Series(np.linspace(100, 140, 80))
     line, signal, hist = macd(close)

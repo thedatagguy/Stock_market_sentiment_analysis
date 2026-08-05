@@ -7,13 +7,16 @@ ratios to the current close, MACD is divided by close, Bollinger becomes %B, and
 volume becomes a log ratio to its own average -- all stationary, all comparable
 across the period.
 
-Two indicators from the original are corrected:
+Two definitions worth being careful about, since both are easy to get subtly
+wrong:
 
-  MACD  was `EMA26(Close) - EMA12(Open)`, mixing two different series with the
-        fast/slow terms swapped. MACD is EMA_fast(Close) - EMA_slow(Close).
+  MACD      EMA_fast(Close) - EMA_slow(Close), both on the SAME series. Mixing
+            Close and Open, or swapping fast and slow, inverts the sign
+            convention and quietly changes what the indicator means.
 
-  logmomentum  was `log(Close - 1)`, a monotone transform of the target rather
-        than momentum. Real momentum is a return over a lookback.
+  momentum  a return over a lookback, `log(close / close.shift(k))`. A log of the
+            price itself is not momentum -- it is a monotone transform of the
+            target.
 
 Every function uses only backward-looking windows, so they are causal by
 construction -- asserted in tests/test_features.py.
@@ -76,9 +79,9 @@ def bollinger(close: pd.Series, period: int = 20, n_std: float = 2.0) -> tuple[p
     """Bollinger %B and bandwidth.
 
     %B = (close - MA) / (n_std * SD) -- where the price sits inside its own
-    band, so 0 is the middle and +/-1 are the bands. The original notebook fed
-    the raw `upper_band` and `lower_band` price levels instead, which are just
-    the moving average again with extra steps.
+    band, so 0 is the middle and +/-1 are the bands. Feeding the raw upper and
+    lower band levels instead would just be the moving average again with extra
+    steps, and would carry price units.
 
     bandwidth = (2 * n_std * SD) / MA is a volatility-regime feature.
     """

@@ -1,9 +1,10 @@
 """Walk-forward (rolling-origin) cross-validation.
 
-Two changes from the original's single 20-sample holdout:
+Two properties this buys over a single tail holdout:
 
 MANY FOLDS. Twenty points of a noisy daily series carries huge error bars, so one
-number is mostly luck. Five rolling folds give a mean and a spread.
+number is mostly luck -- per-fold RMSE here spans $2.82 to $4.43. Five rolling
+folds give a mean and a spread instead.
 
 EMBARGO. The target for decision date t is the return from t to t+1, so a
 training sample dated on the last training day has a target that lands on the

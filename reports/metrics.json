@@ -1,0 +1,14 @@
+{
+  "gan": {
+    "price_rmse": 3.5966908437395184,
+    "price_rmse_std": 0.6332745187205296,
+    "directional_accuracy": 0.47000000000000003,
+    "rmse_return": 0.029892896925566924
+  },
+  "gru": {
+    "price_rmse": 3.6778343219447174,
+    "price_rmse_std": 0.5570283400610758,
+    "directional_accuracy": 0.49000000000000005,
+    "rmse_return": 0.030524487827373926
+  }
+}

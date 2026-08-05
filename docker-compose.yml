@@ -1,0 +1,56 @@
+# Two services: an MLflow tracking server, and a pipeline runner.
+#
+# The runner is `profiles`-gated so `docker compose up` starts only MLflow (the
+# thing you want running in the background), while a pipeline stage is an
+# explicit one-shot:
+#
+#   docker compose up -d mlflow
+#   docker compose run --rm pipeline python -m src.features
+#   docker compose run --rm pipeline python -m src.training
+
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    container_name: stock-sentiment-mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    healthcheck:
+      # Training must not start against a server that is still booting, or the
+      # first run silently lands nowhere.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  pipeline:
+    build: .
+    image: stock-sentiment-pipeline:latest
+    profiles: ["run"]
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      # Inside the compose network MLflow is reachable by service name, not
+      # localhost -- this overrides the host-side default in .env.
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: stock-sentiment
+      # .git is excluded from the build context, so the commit has to be injected.
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    volumes:
+      # Data and reports live on the host so `dvc repro` and the container see
+      # the same artefacts.
+      - ./data:/app/data
+      - ./reports:/app/reports
+    command: python -m src.training
+
+volumes:
+  mlflow-data:

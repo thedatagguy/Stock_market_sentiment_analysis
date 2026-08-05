@@ -1,0 +1,32 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+.env
+
+# DVC manages the data itself and writes its own .gitignore under data/raw,
+# so the *.dvc pointer files stay tracked by git while the CSVs do not.
+# Stage outputs are declared in dvc.yaml and never belong in git.
+/data/interim
+/data/processed
+
+# Local run outputs
+/mlruns
+/mlflow.db
+/artifacts
+/models_gan/
+/stock_tweets.csv
+/stock_yfinance_data.csv
+
+# Report CSVs are DVC outputs, but metrics.json is declared `cache: false` in
+# dvc.yaml -- DVC expects git to version it so `dvc metrics diff` can compare
+# runs across commits.
+/reports/*
+!/reports/metrics.json
+*.pkl
+*.pt
+*.h5

@@ -1,0 +1,62 @@
+# Four stages, each a `python -m src.<stage>` entry point.
+#
+# The `params` lists are what make this more than a shell script: DVC hashes
+# those keys, so changing `features.window_size` re-runs features and training,
+# while changing `training.models.gan.epochs` re-runs only training.
+
+stages:
+  ingest:
+    cmd: python -m src.ingestion
+    deps:
+      - src/ingestion
+      - src/config
+      - data/raw/stock_tweets.csv
+      - data/raw/stock_yfinance_data.csv
+    params:
+      - data.ticker
+    outs:
+      - data/interim/tweets.parquet
+      - data/interim/prices.parquet
+
+  sentiment:
+    cmd: python -m src.sentiment
+    deps:
+      - src/sentiment
+      - src/config
+      - data/interim/tweets.parquet
+      - data/interim/prices.parquet
+    params:
+      - sentiment
+    outs:
+      - data/interim/daily_sentiment.parquet
+
+  features:
+    cmd: python -m src.features
+    deps:
+      - src/features
+      - src/config
+      - data/interim/prices.parquet
+      - data/interim/daily_sentiment.parquet
+    params:
+      - features
+    outs:
+      - data/processed/feature_panel.parquet
+
+  train:
+    cmd: python -m src.training
+    deps:
+      - src/training
+      - src/models
+      - src/evaluation
+      - src/config
+      - data/processed/feature_panel.parquet
+    params:
+      - training
+      - features.window_size
+      - features.horizon
+    outs:
+      - reports/benchmark.csv
+      - reports/summary.csv
+    metrics:
+      - reports/metrics.json:
+          cache: false

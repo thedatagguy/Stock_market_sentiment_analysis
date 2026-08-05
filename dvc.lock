@@ -1,0 +1,177 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m src.ingestion
+    deps:
+    - path: data/raw/stock_tweets.csv
+      hash: md5
+      md5: e16a70d1268e3035220f0dda8d54bc86
+      size: 18256113
+    - path: data/raw/stock_yfinance_data.csv
+      hash: md5
+      md5: 453d47f81027b9341eeff260decf9493
+      size: 712372
+    - path: src/config
+      hash: md5
+      md5: 1f18483325c0096df0a240b1069b78a0.dir
+      size: 5812
+      nfiles: 3
+    - path: src/ingestion
+      hash: md5
+      md5: 10dcda75f01f70ef26dd53ae05236531.dir
+      size: 4270
+      nfiles: 3
+    params:
+      params.yaml:
+        data.ticker: AMZN
+    outs:
+    - path: data/interim/prices.parquet
+      hash: md5
+      md5: 75316f557031edbcde2f719d67ca33d2
+      size: 15304
+    - path: data/interim/tweets.parquet
+      hash: md5
+      md5: 90d831e8783c4b0bca2f6c43a15ccc71
+      size: 586417
+  sentiment:
+    cmd: python -m src.sentiment
+    deps:
+    - path: data/interim/prices.parquet
+      hash: md5
+      md5: 75316f557031edbcde2f719d67ca33d2
+      size: 15304
+    - path: data/interim/tweets.parquet
+      hash: md5
+      md5: 90d831e8783c4b0bca2f6c43a15ccc71
+      size: 586417
+    - path: src/config
+      hash: md5
+      md5: 1f18483325c0096df0a240b1069b78a0.dir
+      size: 5812
+      nfiles: 3
+    - path: src/sentiment
+      hash: md5
+      md5: 6540265c21dc4ec84423db7481e1a645.dir
+      size: 8120
+      nfiles: 5
+    params:
+      params.yaml:
+        sentiment:
+          roll_to_next_trading_day: true
+    outs:
+    - path: data/interim/daily_sentiment.parquet
+      hash: md5
+      md5: 6de77fed7fb14ec30af158efa7646235
+      size: 8082
+  features:
+    cmd: python -m src.features
+    deps:
+    - path: data/interim/daily_sentiment.parquet
+      hash: md5
+      md5: 6de77fed7fb14ec30af158efa7646235
+      size: 8082
+    - path: data/interim/prices.parquet
+      hash: md5
+      md5: 75316f557031edbcde2f719d67ca33d2
+      size: 15304
+    - path: src/config
+      hash: md5
+      md5: 1f18483325c0096df0a240b1069b78a0.dir
+      size: 5812
+      nfiles: 3
+    - path: src/features
+      hash: md5
+      md5: 6def8876e87d6eeba5da5daea0014f46.dir
+      size: 12589
+      nfiles: 5
+    params:
+      params.yaml:
+        features:
+          window_size: 10
+          horizon: 1
+          ma_windows:
+          - 7
+          - 20
+          rsi_period: 14
+          bollinger_period: 20
+          bollinger_std: 2.0
+          momentum_periods:
+          - 5
+          - 10
+          volatility_period: 10
+          volume_ma_period: 20
+          warmup_days: 25
+    outs:
+    - path: data/processed/feature_panel.parquet
+      hash: md5
+      md5: 2a9f9f6af03dfd1d87dede19f0af35ae
+      size: 53277
+  train:
+    cmd: python -m src.training
+    deps:
+    - path: data/processed/feature_panel.parquet
+      hash: md5
+      md5: 2a9f9f6af03dfd1d87dede19f0af35ae
+      size: 53277
+    - path: src/config
+      hash: md5
+      md5: 1f18483325c0096df0a240b1069b78a0.dir
+      size: 5812
+      nfiles: 3
+    - path: src/evaluation
+      hash: md5
+      md5: d23024c89479577c7c882a3f3d625b46.dir
+      size: 2284
+      nfiles: 2
+    - path: src/models
+      hash: md5
+      md5: 9f6197403c73bfc874ebd0c9390ef01b.dir
+      size: 22170
+      nfiles: 5
+    - path: src/training
+      hash: md5
+      md5: b6a4cd2d4d07ccd39cd12777cc280058.dir
+      size: 12095
+      nfiles: 4
+    params:
+      params.yaml:
+        features.horizon: 1
+        features.window_size: 10
+        training:
+          n_folds: 5
+          test_days: 20
+          min_train_days: 80
+          random_state: 42
+          models:
+            gru:
+              hidden_size: 64
+              num_layers: 1
+              dropout: 0.2
+              epochs: 60
+              batch_size: 64
+              learning_rate: 0.001
+              early_stopping_patience: 10
+            gan:
+              generator_hidden: 64
+              discriminator_filters:
+              - 16
+              - 32
+              lambda_mse: 50.0
+              epochs: 60
+              batch_size: 64
+              g_learning_rate: 0.0002
+              d_learning_rate: 0.0001
+              early_stopping_patience: 10
+    outs:
+    - path: reports/benchmark.csv
+      hash: md5
+      md5: 7a87e91cc51d00996c68f72865e7bca8
+      size: 862
+    - path: reports/metrics.json
+      hash: md5
+      md5: 411c546cf5b34751649976a5ea9b1942
+      size: 385
+    - path: reports/summary.csv
+      hash: md5
+      md5: bbc2a8d45d8a45278af2d9d20331e348
+      size: 531

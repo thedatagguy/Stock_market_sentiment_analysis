@@ -1,0 +1,5 @@
+outs:
+- md5: e16a70d1268e3035220f0dda8d54bc86
+  size: 18256113
+  hash: md5
+  path: stock_tweets.csv

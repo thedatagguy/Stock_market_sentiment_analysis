@@ -1,0 +1,56 @@
+# All pipeline settings live here. Code reads this file; nothing is hardcoded
+# twice. DVC hashes these keys, so changing one re-runs the stages that depend
+# on it.
+
+data:
+  ticker: AMZN
+
+sentiment:
+  # Tweets posted after the 16:00 ET close, and on weekends, are attributed to
+  # the next trading session instead of being dropped by the join.
+  roll_to_next_trading_day: true
+
+features:
+  window_size: 10       # days of history per sample
+  horizon: 1            # predict 1 trading day ahead
+
+  ma_windows: [7, 20]
+  rsi_period: 14
+  bollinger_period: 20
+  bollinger_std: 2.0
+  momentum_periods: [5, 10]
+  volatility_period: 10
+  volume_ma_period: 20
+  warmup_days: 25       # must be >= the longest lookback above
+
+training:
+  # Walk-forward validation: 5 rolling folds instead of one 20-day holdout, so
+  # the result comes with a spread rather than a single lucky number.
+  n_folds: 5
+  test_days: 20
+  min_train_days: 80
+  random_state: 42
+
+  models:
+    gru:
+      # ~50k params. The original stacked 1024/512/256/128/64 LSTMs (~8.4M) on
+      # 207 training samples, which can only memorise.
+      hidden_size: 64
+      num_layers: 1
+      dropout: 0.2
+      epochs: 60
+      batch_size: 64
+      learning_rate: 0.001
+      early_stopping_patience: 10
+    gan:
+      # Same design as the original -- recurrent generator, conv discriminator
+      # judging the prediction alongside recent history -- with four bugs fixed.
+      # See src/models/gan.py.
+      generator_hidden: 64
+      discriminator_filters: [16, 32]
+      lambda_mse: 50.0
+      epochs: 60
+      batch_size: 64
+      g_learning_rate: 0.0002
+      d_learning_rate: 0.0001
+      early_stopping_patience: 10

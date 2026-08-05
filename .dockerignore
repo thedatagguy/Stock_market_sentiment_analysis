@@ -1,0 +1,20 @@
+# Keep the build context small and the image reproducible.
+.git
+.venv
+.dvc/cache
+.dvc/tmp
+data
+reports
+mlruns
+notebooks
+models_gan
+tests
+*.pkl
+*.pt
+*.h5
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.ipynb_checkpoints
+.env

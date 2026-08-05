@@ -1,0 +1,3 @@
+# Patterns DVC should not walk when hashing tracked directories.
+.ipynb_checkpoints/
+__pycache__/
